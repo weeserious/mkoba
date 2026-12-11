@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -67,6 +68,12 @@ func main() {
 	}
 }
 
+// maxDeposit reads MAX_DEPOSIT (cents). Unset or invalid means no cap.
+func maxDeposit() int64 {
+	n, _ := strconv.ParseInt(os.Getenv("MAX_DEPOSIT"), 10, 64)
+	return max(n, 0)
+}
+
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -100,7 +107,8 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
-		Handler:           (&api.Server{Ledger: ledger.New(pool), Pool: pool, Log: log}).Handler(),
+		Handler: (&api.Server{Ledger: ledger.New(pool), Pool: pool, Log: log,
+			MaxDeposit: maxDeposit()}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

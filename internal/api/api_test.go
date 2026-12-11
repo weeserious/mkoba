@@ -17,7 +17,7 @@ import (
 func TestAPI(t *testing.T) {
 	pool := testdb.New(t)
 	srv := httptest.NewServer((&api.Server{Ledger: ledger.New(pool), Pool: pool,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), MaxDeposit: 1_000_000}).Handler())
 	defer srv.Close()
 
 	call := func(method, path, key string, body any) (*http.Response, map[string]any) {
@@ -49,6 +49,13 @@ func TestAPI(t *testing.T) {
 
 	if resp, _ := call("POST", "/v1/deposits", "", map[string]any{"account_id": alice["id"], "amount": 5000}); resp.StatusCode != 400 {
 		t.Errorf("deposit without Idempotency-Key: %d, want 400", resp.StatusCode)
+	}
+	if resp, _ := call("POST", "/v1/deposits", "big", map[string]any{"account_id": alice["id"], "amount": 1_000_001}); resp.StatusCode != 422 {
+		t.Errorf("deposit over the cap: %d, want 422", resp.StatusCode)
+	}
+	if resp, err := http.Get(srv.URL + "/"); err != nil || resp.StatusCode != 200 ||
+		resp.Header.Get("Content-Type") != "text/html; charset=utf-8" {
+		t.Errorf("demo page: %v %v", resp, err)
 	}
 	if resp, _ := call("POST", "/v1/deposits", "d1", map[string]any{"account_id": alice["id"], "amount": 5000}); resp.StatusCode != 201 {
 		t.Fatalf("deposit: %d", resp.StatusCode)

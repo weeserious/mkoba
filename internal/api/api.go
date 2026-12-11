@@ -37,6 +37,9 @@ type Server struct {
 	Ledger *ledger.Ledger
 	Pool   *pgxpool.Pool
 	Log    *slog.Logger
+	// MaxDeposit caps a single deposit, in cents. 0 means no cap. The public
+	// demo sets one so nobody can mint absurd balances.
+	MaxDeposit int64
 }
 
 func (s *Server) Handler() http.Handler {
@@ -45,7 +48,12 @@ func (s *Server) Handler() http.Handler {
 	// path, so traces group properly.
 	route := func(pattern string, h http.HandlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			trace.SpanFromContext(r.Context()).SetName(pattern)
+			span := trace.SpanFromContext(r.Context())
+			span.SetName(pattern)
+			// Lets a client (or the demo page) look the request up in Jaeger.
+			if sc := span.SpanContext(); sc.HasTraceID() {
+				w.Header().Set("Trace-Id", sc.TraceID().String())
+			}
 			h(w, r)
 		})
 	}
@@ -56,12 +64,13 @@ func (s *Server) Handler() http.Handler {
 	route("POST /v1/deposits", s.deposit)
 	route("POST /v1/transfers", s.transfer)
 	route("GET /v1/audit", s.audit)
+	mux.HandleFunc("GET /{$}", page)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.Handle("GET /metrics", promhttp.Handler())
 	return otelhttp.NewHandler(mux, "http",
 		otelhttp.WithFilter(func(r *http.Request) bool {
-			return r.URL.Path != "/metrics" && r.URL.Path != "/healthz" && r.URL.Path != "/readyz"
+			return r.URL.Path != "/" && r.URL.Path != "/metrics" && r.URL.Path != "/healthz" && r.URL.Path != "/readyz"
 		}))
 }
 
@@ -168,6 +177,11 @@ func (s *Server) deposit(w http.ResponseWriter, r *http.Request) {
 		Amount    int64     `json:"amount"`
 	}
 	if !decode(w, r, &in) {
+		return
+	}
+	if s.MaxDeposit > 0 && in.Amount > s.MaxDeposit {
+		problem(w, http.StatusUnprocessableEntity,
+			"demo deposits are capped at "+strconv.FormatInt(s.MaxDeposit, 10)+" cents")
 		return
 	}
 	start := time.Now()

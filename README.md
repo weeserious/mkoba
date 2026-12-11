@@ -4,6 +4,9 @@ A wallet backend in Go: accounts, deposits and transfers on a double-entry
 ledger in Postgres, with every transfer published to Kafka through a
 transactional outbox, and one OpenTelemetry trace following it the whole way.
 
+**Live demo:** https://mkoba.elkardev.co.ke (open accounts, move money, and
+follow each request's trace in Jaeger at `/traces`. Wiped nightly.)
+
 ![architecture](docs/architecture.png)
 
 ## The problems it solves

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mkoba · wallet demo</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    colors: { navy: '#1e3a5f', teal: '#0f766e', line: '#d5dde6', muted: '#5b6b7d', paper: '#f5f7fa' },
+    fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] } } } }
+</script>
+</head>
+<body class="bg-paper text-slate-800">
+<header class="bg-navy text-white">
+  <div class="mx-auto max-w-5xl px-5 py-8">
+    <p class="font-mono text-xs uppercase tracking-widest text-teal-300">// mkoba · live demo</p>
+    <h1 class="mt-2 text-3xl font-extrabold tracking-tight">A small wallet you can poke at</h1>
+    <p class="mt-3 max-w-3xl text-slate-200">Double-entry ledger in Postgres, a transactional outbox to Kafka (Redpanda),
+      and a consumer that builds a read model. Every request is traced across all three services.
+      Open two accounts, move some money, then open the trace.</p>
+  </div>
+  <div class="h-1 bg-teal"></div>
+</header>
+
+<main class="mx-auto max-w-5xl space-y-6 px-5 py-8">
+  <section class="border border-line bg-white p-5">
+    <h2 class="font-bold text-navy">1. Two accounts</h2>
+    <p class="mt-1 text-sm text-muted">Each gets a balance of KES 0.00. Money only enters through a deposit from the system's treasury account.</p>
+    <button id="open" class="mt-4 border-2 border-navy bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-white hover:text-navy">Open two accounts</button>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2" id="accounts"></div>
+  </section>
+
+  <section class="border border-line bg-white p-5">
+    <h2 class="font-bold text-navy">2. Move money</h2>
+    <div class="mt-3 flex flex-wrap items-end gap-3">
+      <label class="text-sm">Amount (KES)
+        <input id="amount" type="number" min="1" step="1" value="500" class="mt-1 block w-32 border border-line px-2 py-1 font-mono">
+      </label>
+      <button data-act="deposit" class="act border-2 border-teal px-4 py-2 text-sm font-bold text-teal hover:bg-teal hover:text-white">Deposit into A</button>
+      <button data-act="transfer" class="act border-2 border-navy px-4 py-2 text-sm font-bold text-navy hover:bg-navy hover:text-white">Send A → B</button>
+      <button data-act="twice" class="act border-2 border-navy px-4 py-2 text-sm font-bold text-navy hover:bg-navy hover:text-white">Send the same request twice</button>
+      <button data-act="overdraw" class="act border-2 border-line px-4 py-2 text-sm font-bold text-muted hover:border-navy hover:text-navy">Try to overdraw B</button>
+    </div>
+    <p class="mt-3 text-sm text-muted">"Send the same request twice" reuses one Idempotency-Key: the second call is answered from the first and no money moves again.
+      Deposits are capped at KES 10,000 each on this demo.</p>
+  </section>
+
+  <section class="border border-line bg-white p-5">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-navy">3. What happened</h2>
+      <a href="/v1/audit" target="_blank" class="font-mono text-xs text-teal underline">check the books (/v1/audit)</a>
+    </div>
+    <p class="mt-1 text-sm text-muted">Newest first. "trace" opens the request in Jaeger: the API, then the relay publishing to Kafka, then the consumer.</p>
+    <ol id="log" class="mt-3 space-y-2 font-mono text-xs"></ol>
+  </section>
+
+  <section class="border border-line bg-white p-5 text-sm text-muted">
+    <h2 class="font-bold text-navy">How a transfer moves</h2>
+    <p class="mt-2">The API locks both accounts in a fixed order, writes the two ledger entries and an outbox row in one Postgres transaction, and answers.
+      The relay picks up outbox rows and publishes them to Kafka. The projector consumes them into the activity view, skipping any event it has seen before,
+      and commits its Kafka offset only after the database commit. The activity list below each account comes from that view, so it can lag by a moment.</p>
+    <p class="mt-2">Everything here is wiped at 03:00 Nairobi time. <a class="text-teal underline" href="/traces/">All traces</a> ·
+      <a class="text-teal underline" href="https://portfolio.elkardev.co.ke">portfolio</a></p>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let A = null, B = null;
+const kes = c => 'KES ' + (c / 100).toLocaleString('en-KE', { minimumFractionDigits: 2 });
+
+async function call(method, path, body, key) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers['Idempotency-Key'] = key;
+  const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await r.json(); } catch (_) {}
+  return { status: r.status, data, trace: r.headers.get('Trace-Id'), replayed: r.headers.get('Idempotent-Replayed') === 'true' };
+}
+
+function log(label, res) {
+  const li = document.createElement('li');
+  const ok = res.status < 300;
+  li.className = 'border-l-4 bg-paper px-3 py-2 ' + (ok ? 'border-teal' : 'border-red-400');
+  const detail = res.data && (res.data.detail || (res.replayed ? 'replayed: same answer, no money moved' : ''));
+  li.innerHTML = `<span class="font-bold">${res.status}</span> ${label}` +
+    (detail ? ` <span class="text-muted">· ${detail}</span>` : '') +
+    (res.trace ? ` · <a class="text-teal underline" target="_blank" href="/traces/trace/${res.trace}">trace</a>` : '');
+  $('#log').prepend(li);
+}
+
+async function refresh() {
+  const box = $('#accounts'); box.innerHTML = '';
+  for (const [name, acc] of [['A', A], ['B', B]]) {
+    if (!acc) continue;
+    const a = (await call('GET', `/v1/accounts/${acc.id}`)).data;
+    const act = (await call('GET', `/v1/accounts/${acc.id}/activity`)).data;
+    const rows = ((act && act.activity) || []).slice(0, 5)
+      .map(e => `<li>${e.direction === 'in' ? '+' : '−'} ${kes(e.amount)} → balance ${kes(e.balance_after)}</li>`).join('');
+    box.insertAdjacentHTML('beforeend', `<div class="border border-line p-3">
+      <p class="font-mono text-xs text-muted">account ${name} · ${acc.id.slice(0, 8)}…</p>
+      <p class="mt-1 text-2xl font-extrabold text-navy">${kes(a.balance)}</p>
+      <ul class="mt-2 space-y-0.5 font-mono text-xs text-muted">${rows || '<li>no activity yet</li>'}</ul></div>`);
+  }
+}
+
+$('#open').onclick = async () => {
+  const a = await call('POST', '/v1/accounts', { owner: 'demo visitor A' });
+  const b = await call('POST', '/v1/accounts', { owner: 'demo visitor B' });
+  log('open account A', a); log('open account B', b);
+  if (a.status === 201 && b.status === 201) { A = a.data; B = b.data; await refresh(); }
+};
+
+document.querySelectorAll('.act').forEach(btn => btn.onclick = async () => {
+  if (!A) { alert('Open the two accounts first.'); return; }
+  const cents = Math.round(Number($('#amount').value || 0) * 100);
+  const act = btn.dataset.act;
+  if (act === 'deposit') {
+    log(`deposit ${kes(cents)} into A`, await call('POST', '/v1/deposits', { account_id: A.id, amount: cents }, crypto.randomUUID()));
+  } else if (act === 'transfer') {
+    log(`send ${kes(cents)} A → B`, await call('POST', '/v1/transfers', { from_account: A.id, to_account: B.id, amount: cents }, crypto.randomUUID()));
+  } else if (act === 'twice') {
+    const key = crypto.randomUUID(), body = { from_account: A.id, to_account: B.id, amount: cents };
+    log(`send ${kes(cents)} A → B (first)`, await call('POST', '/v1/transfers', body, key));
+    log(`send ${kes(cents)} A → B (same key again)`, await call('POST', '/v1/transfers', body, key));
+  } else if (act === 'overdraw') {
+    log('send KES 1,000,000.00 B → A', await call('POST', '/v1/transfers', { from_account: B.id, to_account: A.id, amount: 100000000 }, crypto.randomUUID()));
+  }
+  await refresh();
+  setTimeout(refresh, 1500);   // the activity view is built by the consumer, a moment later
+});
+</script>
+</body>
+</html>
