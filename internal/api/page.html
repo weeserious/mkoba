@@ -10,6 +10,7 @@
     colors: { navy: '#1e3a5f', teal: '#0f766e', line: '#d5dde6', muted: '#5b6b7d', paper: '#f5f7fa' },
     fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] } } } }
 </script>
+<style>button:disabled { opacity: .5; cursor: wait; }</style>
 </head>
 <body class="bg-paper text-slate-800">
 <header class="bg-navy text-white">
@@ -89,29 +90,40 @@ function log(label, res) {
   $('#log').prepend(li);
 }
 
+// Builds the new view off-screen and swaps it in once, so the boxes never
+// blank out while the balances are fetched.
 async function refresh() {
-  const box = $('#accounts'); box.innerHTML = '';
+  let html = '';
   for (const [name, acc] of [['A', A], ['B', B]]) {
     if (!acc) continue;
-    const a = (await call('GET', `/v1/accounts/${acc.id}`)).data;
-    const act = (await call('GET', `/v1/accounts/${acc.id}/activity`)).data;
-    const rows = ((act && act.activity) || []).slice(0, 5)
+    const [a, act] = await Promise.all([
+      call('GET', `/v1/accounts/${acc.id}`), call('GET', `/v1/accounts/${acc.id}/activity`)]);
+    const rows = ((act.data && act.data.activity) || []).slice(0, 5)
       .map(e => `<li>${e.direction === 'in' ? '+' : '−'} ${kes(e.amount)} → balance ${kes(e.balance_after)}</li>`).join('');
-    box.insertAdjacentHTML('beforeend', `<div class="border border-line p-3">
+    html += `<div class="border border-line p-3">
       <p class="font-mono text-xs text-muted">account ${name} · ${acc.id.slice(0, 8)}…</p>
-      <p class="mt-1 text-2xl font-extrabold text-navy">${kes(a.balance)}</p>
-      <ul class="mt-2 space-y-0.5 font-mono text-xs text-muted">${rows || '<li>no activity yet</li>'}</ul></div>`);
+      <p class="mt-1 text-2xl font-extrabold text-navy">${kes(a.data.balance)}</p>
+      <ul class="mt-2 space-y-0.5 font-mono text-xs text-muted">${rows || '<li>no activity yet</li>'}</ul></div>`;
   }
+  const box = $('#accounts');
+  if (box.innerHTML !== html) box.innerHTML = html;
 }
 
-$('#open').onclick = async () => {
+// One request at a time: the buttons are off while it runs.
+async function busy(fn) {
+  const btns = document.querySelectorAll('button');
+  btns.forEach(b => b.disabled = true);
+  try { await fn(); } finally { btns.forEach(b => b.disabled = false); }
+}
+
+$('#open').onclick = () => busy(async () => {
   const a = await call('POST', '/v1/accounts', { owner: 'demo visitor A' });
   const b = await call('POST', '/v1/accounts', { owner: 'demo visitor B' });
   log('open account A', a); log('open account B', b);
   if (a.status === 201 && b.status === 201) { A = a.data; B = b.data; await refresh(); }
-};
+});
 
-document.querySelectorAll('.act').forEach(btn => btn.onclick = async () => {
+document.querySelectorAll('.act').forEach(btn => btn.onclick = () => busy(async () => {
   if (!A) { alert('Open the two accounts first.'); return; }
   const cents = Math.round(Number($('#amount').value || 0) * 100);
   const act = btn.dataset.act;
@@ -127,8 +139,7 @@ document.querySelectorAll('.act').forEach(btn => btn.onclick = async () => {
     log('send KES 1,000,000.00 B → A', await call('POST', '/v1/transfers', { from_account: B.id, to_account: A.id, amount: 100000000 }, crypto.randomUUID()));
   }
   await refresh();
-  setTimeout(refresh, 1500);   // the activity view is built by the consumer, a moment later
-});
+}).then(() => setTimeout(refresh, 1500)));   // the activity list is built by another service, a moment later
 </script>
 </body>
 </html>
