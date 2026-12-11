@@ -1,0 +1,21 @@
+creating 20 accounts with KES 10,000.00 each...
+sending 3000 transfers from 32 clients (10% sent twice)...
+
+  requests         3271 in 8.971s (365 req/s)
+  committed        2853
+  replayed (dup)   252   same key, money moved once
+  insufficient     166   rejected, nothing moved
+  errors           0
+  latency          p50 81.4ms   p95 151.9ms   p99 201.4ms
+
+waiting for the relay and projector to catch up...
+  caught up in 16.117s
+
+audit
+  sum of all balances     0   (must be 0)
+  accounts != entries     0   (must be 0)
+  unbalanced transfers    0   (must be 0)
+  outbox pending          0
+  read model behind       0
+
+PASS

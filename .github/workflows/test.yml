@@ -1,0 +1,52 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env:
+      MKOBA_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - name: Tests against real Postgres, with the race detector
+        run: go test -race -count=1 ./...
+
+  system:
+    # The whole thing in Docker: load test, then kill the relay and the
+    # projector mid-run and check the books still balance afterwards.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait api relay projector
+      - name: Load test
+        run: docker compose run --rm loadtest
+      - name: Crash test
+        run: |
+          docker compose run --rm loadtest > out.txt 2>&1 &
+          sleep 4
+          docker compose kill -s SIGKILL relay projector
+          sleep 2
+          docker compose start relay projector
+          wait
+          cat out.txt
+          grep -q '^PASS' out.txt
+      - if: failure()
+        run: docker compose logs

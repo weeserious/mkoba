@@ -1,0 +1,68 @@
+# Everything, locally:  docker compose up -d --build
+#   API        http://localhost:8080
+#   Jaeger     http://localhost:16686   (traces)
+#   Redpanda   docker compose exec redpanda rpk topic consume wallet.transfers.v1
+# Then:  docker compose run --rm loadtest
+
+x-app: &app
+  build: .
+  image: mkoba:local
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://mkoba:mkoba@postgres:5432/mkoba
+    KAFKA_BROKERS: redpanda:9092
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redpanda: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: mkoba, POSTGRES_PASSWORD: mkoba, POSTGRES_DB: mkoba }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mkoba"]
+      interval: 2s
+      retries: 30
+    ports: ["5433:5432"]
+
+  redpanda:
+    image: redpandadata/redpanda:v24.3.6
+    command: >
+      redpanda start --mode dev-container --smp 1 --memory 512M
+      --kafka-addr PLAINTEXT://0.0.0.0:9092 --advertise-kafka-addr PLAINTEXT://redpanda:9092
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 3s
+      retries: 40
+
+  jaeger:
+    image: jaegertracing/jaeger:2.4.0
+    ports: ["16686:16686"]
+
+  migrate:
+    image: mkoba:local
+    build: .
+    command: ["migrate"]
+    environment: { DATABASE_URL: postgres://mkoba:mkoba@postgres:5432/mkoba }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["api"]
+    ports: ["8080:8080"]
+
+  relay:
+    <<: *app
+    command: ["relay"]
+
+  projector:
+    <<: *app
+    command: ["projector"]
+
+  loadtest:
+    image: mkoba:local
+    command: ["loadtest", "-url", "http://api:8080", "-n", "3000", "-c", "32"]
+    profiles: [tools]
+    depends_on: [api]
