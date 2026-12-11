@@ -105,10 +105,10 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	app := &api.Server{Ledger: ledger.New(pool), Pool: pool, Log: log, MaxDeposit: maxDeposit()}
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
-		Handler: (&api.Server{Ledger: ledger.New(pool), Pool: pool, Log: log,
-			MaxDeposit: maxDeposit()}).Handler(),
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
