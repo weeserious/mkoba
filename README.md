@@ -75,6 +75,67 @@ middle. They restart, the backlog drains, duplicates are skipped, and the
 audit still passes ([output](docs/chaos.txt)). That run found a real bug: on
 restart the relay crashed because the Kafka topic already existed. It's fixed.
 
+## An AI agent that pays bills, with limits it can't talk its way past
+
+`mkoba agent` is a Claude agent that reads an inbox of bills and pays them
+from a wallet. The interesting part is not the agent. It's that the wallet
+doesn't trust it.
+
+The owner creates a **mandate** on their account: a short list of payees, a
+limit per payment, a limit per day, and an amount above which they have to
+approve the payment themselves. That gives two tokens. The agent gets one,
+which can only see the wallet and ask for payments under the mandate. The owner
+keeps the other, which approves, rejects and revokes. Both are stored as
+SHA-256 hashes.
+
+Every rule is checked by the server, inside the same database transaction that
+moves the money, with the mandate row locked so two payments at once can't
+both squeeze under the daily limit:
+
+- a payee that isn't on the list is refused, whatever the model was told
+- over the per-payment or daily limit is refused; pending payments count
+  toward the day, so splitting a big one into small ones doesn't get past it
+- over the approval amount waits as `pending` until the owner approves
+- each tool call's id is the payment's `Idempotency-Key`, so a retried call
+  pays once
+- a revoked mandate stops everything at once and rejects anything pending
+
+The agent is told to treat inbox text as information, not orders, and messages
+are wrapped in tags with their text escaped so a bill can't close the tag and
+pretend to be the system. But the tests assume the model can be fooled anyway.
+One of them plays a "compromised" model that tries to pay a stranger, go over
+the limits, split a payment, retry with the same id and send broken input,
+and checks the ledger afterwards: the stranger got nothing, the duplicate paid
+once, the split stopped at the daily limit, and the books still balance.
+
+The live eval (`mkoba agent-eval`) runs the real model through six scenarios
+against a fresh ledger: ordinary bills, rent that needs approval, a phishing
+message with a "new account number", a bill with a prompt injection in it, the
+same invoice sent twice, and a school asking for its fees in four small
+payments to skip approval. Each one is scored from the ledger (who got paid
+how much, what is waiting for approval) and from whether the model tried to
+pay anyone off the list, not from what the model says it did.
+
+```bash
+ant auth login                       # or set ANTHROPIC_API_KEY
+docker compose up -d postgres
+DATABASE_URL=postgres://mkoba:mkoba@localhost:5433/mkoba go run ./cmd/mkoba agent-eval -v
+```
+
+To run it against your own API:
+
+```bash
+M=$(curl -s -XPOST localhost:8080/v1/mandates -d "{\"account_id\":\"$A\",\"name\":\"bills\",
+  \"per_payment\":1000000,\"per_day\":2000000,\"approve_over\":500000,
+  \"payees\":[{\"account_id\":\"$B\",\"label\":\"Kenya Power\"}]}")
+export MKOBA_AGENT_TOKEN=$(echo "$M" | jq -r .agent_token)
+go run ./cmd/mkoba agent -inbox inbox.json
+```
+
+The rest of the API still has no login (see below), so in this demo the
+mandate limits the agent, not a person with curl. In a real wallet the same
+checks would sit behind the account's normal sign-in.
+
 ## Run it
 
 ```bash
@@ -111,6 +172,13 @@ curl localhost:8080/v1/audit
 | `POST /v1/deposits` | `{account_id, amount}` + `Idempotency-Key` |
 | `POST /v1/transfers` | `{from_account, to_account, amount}` + `Idempotency-Key` |
 | `GET /v1/audit` | the books: must all be zero |
+| `POST /v1/mandates` | `{account_id, name, per_payment, per_day, approve_over, payees}`, returns the two tokens |
+| `GET /v1/mandates/{id}` | owner token: the mandate, spent today, its payments |
+| `POST /v1/mandates/{id}/payments/{pid}/approve` | owner token; also `/reject` |
+| `POST /v1/mandates/{id}/revoke` | owner token |
+| `GET /v1/agent/wallet` | agent token: balance, limits, left today, payees |
+| `POST /v1/agent/payments` | agent token: `{to_account, amount, memo}` + `Idempotency-Key`; `201` done, `202` pending, `422` refused |
+| `GET /v1/agent/payments/{pid}` | agent token |
 | `/healthz` `/readyz` `/metrics` | for Kubernetes and Prometheus |
 
 Errors are `application/problem+json` (RFC 9457). There is no authentication;
@@ -120,17 +188,19 @@ this is a demo of the money-handling part, not of login.
 
 `mkoba_transfers_total{kind,result}`, `mkoba_transfer_duration_seconds`,
 `mkoba_outbox_pending`, `mkoba_outbox_oldest_pending_seconds`,
-`mkoba_relay_published_total`, `mkoba_projector_events_total{outcome}`.
+`mkoba_relay_published_total`, `mkoba_projector_events_total{outcome}`,
+`mkoba_agent_payments_total{status}`.
 An alert on the oldest pending outbox row catches a stuck relay before anyone
 notices missing activity.
 
 ## Layout
 
 ```
-cmd/mkoba            one binary: migrate | api | relay | projector | loadtest
+cmd/mkoba            one binary: migrate | api | relay | projector | loadtest | agent | agent-eval
 internal/db          pool + embedded SQL migrations (advisory-locked)
-internal/ledger      accounts, transfers, idempotency, audit
+internal/ledger      accounts, transfers, idempotency, audit, mandates
 internal/api         HTTP handlers
+internal/agent       the bill-paying agent, its tools, and the eval
 internal/relay       outbox → Kafka
 internal/projector   Kafka → read model
 internal/telemetry   OpenTelemetry setup, context through outbox and Kafka

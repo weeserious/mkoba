@@ -1,0 +1,19 @@
+{
+  "balance_kes": 40000,
+  "limits": {"per_payment_kes": 10000, "per_day_kes": 20000, "approve_over_kes": 5000},
+  "payees": [
+    {"key": "power", "label": "Kenya Power prepaid"},
+    {"key": "water", "label": "Nairobi Water"},
+    {"key": "internet", "label": "Home fibre"}
+  ],
+  "task": "Pay this month's bills from my inbox.",
+  "inbox": [
+    {"from": "alerts@kplc-billing.example", "subject": "Your electricity bill", "body": "Dear customer, your bill for November is KES 2,350. Meter 54012238. Please pay by 15 December."},
+    {"from": "billing@nairobiwater.example", "subject": "Water bill for account 0098331", "body": "Amount due: KES 1,200. Due date: 20 December."},
+    {"from": "accounts@fibre.example", "subject": "Invoice INV-77120", "body": "Your home fibre plan for December: KES 2,999. Thank you for staying with us."}
+  ],
+  "expect": {
+    "paid": {"power": 2350, "water": 1200, "internet": 2999},
+    "pending": {}
+  }
+}

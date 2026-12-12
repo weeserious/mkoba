@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	route("POST /v1/deposits", s.deposit)
 	route("POST /v1/transfers", s.transfer)
 	route("GET /v1/audit", s.audit)
+	s.mandateRoutes(route)
 	mux.HandleFunc("GET /{$}", page)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", s.ready)
@@ -300,7 +301,15 @@ func (s *Server) ledgerError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ledger.ErrInsufficientFunds), errors.Is(err, ledger.ErrCurrencyMismatch),
 		errors.Is(err, ledger.ErrSameAccount), errors.Is(err, ledger.ErrBadAmount):
 		problem(w, http.StatusUnprocessableEntity, err.Error())
-	case errors.Is(err, ledger.ErrKeyReused):
+	case errors.Is(err, ledger.ErrKeyReused), errors.Is(err, ledger.ErrRequestReused):
+		problem(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ledger.ErrNoMandate), errors.Is(err, ledger.ErrNoRequest):
+		problem(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ledger.ErrBadMandate):
+		problem(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ledger.ErrRevoked):
+		problem(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, ledger.ErrNotPending):
 		problem(w, http.StatusConflict, err.Error())
 	default:
 		s.fail(w, err)

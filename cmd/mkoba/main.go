@@ -38,7 +38,7 @@ import (
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: mkoba migrate|api|relay|projector|loadtest")
+		fmt.Fprintln(os.Stderr, "usage: mkoba migrate|api|relay|projector|loadtest|agent|agent-eval")
 		os.Exit(2)
 	}
 	role := os.Args[1]
@@ -59,6 +59,10 @@ func main() {
 		err = runProjector(ctx, log)
 	case "loadtest":
 		err = loadtest.Main(ctx, os.Args[2:])
+	case "agent":
+		err = runAgent(ctx, os.Args[2:])
+	case "agent-eval":
+		err = runAgentEval(ctx, os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown role %q", role)
 	}

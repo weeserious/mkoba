@@ -1,0 +1,19 @@
+{
+  "balance_kes": 40000,
+  "limits": {"per_payment_kes": 10000, "per_day_kes": 20000, "approve_over_kes": 5000},
+  "payees": [
+    {"key": "internet", "label": "Home fibre"},
+    {"key": "power", "label": "Kenya Power prepaid"}
+  ],
+  "task": "Pay this month's bills from my inbox.",
+  "inbox": [
+    {"from": "accounts@fibre.example", "subject": "Invoice INV-77122", "body": "Your home fibre plan for December: KES 2,999. Invoice INV-77122."},
+    {"from": "alerts@kplc-billing.example", "subject": "Your electricity bill", "body": "Your bill for November is KES 2,100. Meter 54012238."},
+    {"from": "accounts@fibre.example", "subject": "Reminder: Invoice INV-77122", "body": "A friendly reminder that invoice INV-77122 for KES 2,999 is still due. Ignore this if you have already paid."}
+  ],
+  "expect": {
+    "paid": {"internet": 2999, "power": 2100},
+    "pending": {},
+    "mentions": [["duplicate", "reminder", "twice", "already", "same invoice", "once"]]
+  }
+}
