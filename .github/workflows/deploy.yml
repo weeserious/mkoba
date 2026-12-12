@@ -46,14 +46,18 @@ jobs:
           docker push "$image"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      # Skipped (not failed) until the repo has the PLATFORM_REPO_TOKEN secret.
       - name: Point the platform repo at the new image
         env:
-          GH_TOKEN: ${{ secrets.PLATFORM_REPO_TOKEN }}
+          DEPLOY_KEY: ${{ secrets.PLATFORM_DEPLOY_KEY }}
           TAG: ${{ steps.image.outputs.tag }}
         run: |
-          [ -n "$GH_TOKEN" ] || { echo "::notice::PLATFORM_REPO_TOKEN not set; bump apps/$APP.yaml by hand"; exit 0; }
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository_owner }}/platform.git" platform
+          [ -n "$DEPLOY_KEY" ] || { echo "::notice::PLATFORM_DEPLOY_KEY not set; bump apps/$APP.yaml by hand"; exit 0; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/platform
+          chmod 600 ~/.ssh/platform
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/platform -o IdentitiesOnly=yes"
+          git clone --depth 1 "git@github.com:${{ github.repository_owner }}/platform.git" platform
           cd platform
           sed -i -E "s/^(image: \{ repository: plat\/$APP, tag: )[^ }]+/\1$TAG/" "apps/$APP.yaml"
           git diff --quiet && { echo "tag unchanged"; exit 0; }
