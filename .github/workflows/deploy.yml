@@ -57,7 +57,7 @@ jobs:
           cd platform
           sed -i -E "s/^(image: \{ repository: plat\/$APP, tag: )[^ }]+/\1$TAG/" "apps/$APP.yaml"
           git diff --quiet && { echo "tag unchanged"; exit 0; }
-          git -c user.name="deploy-bot" -c user.email="deploy-bot@users.noreply.github.com" \
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -am "deploy $APP $TAG"
           for i in 1 2 3; do git push && exit 0; git pull --rebase; done
           exit 1
