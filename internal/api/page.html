@@ -61,7 +61,7 @@
     <p class="mt-2">The API locks both accounts in a fixed order, writes the two ledger entries and an outbox row in one Postgres transaction, and answers.
       The relay picks up outbox rows and publishes them to Kafka. The projector consumes them into the activity view, skipping any event it has seen before,
       and commits its Kafka offset only after the database commit. The activity list below each account comes from that view, so it can lag by a moment.</p>
-    <p class="mt-2">Everything here is wiped at 03:00 Nairobi time. <a class="text-teal underline" href="/traces/">All traces</a> ·
+    <p class="mt-2"><a class="text-teal underline" href="/traces/">All traces</a> ·
       <a class="text-teal underline" href="https://portfolio.elkardev.co.ke">portfolio</a></p>
   </section>
 </main>

@@ -5,7 +5,7 @@ ledger in Postgres, with every transfer published to Kafka through a
 transactional outbox, and one OpenTelemetry trace following it the whole way.
 
 **Live demo:** https://mkoba.elkardev.co.ke (open accounts, move money, and
-follow each request's trace in Jaeger at `/traces`. Wiped nightly.)
+follow each request's trace in Jaeger at `/traces`.)
 
 ![architecture](docs/architecture.png)
 
