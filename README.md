@@ -72,14 +72,14 @@ Desktop:
 
 CI also runs it with the relay and the projector killed (`SIGKILL`) in the
 middle. They restart, the backlog drains, duplicates are skipped, and the
-audit still passes ([output](docs/chaos.txt)). That run found a real bug: on
-restart the relay crashed because the Kafka topic already existed. It's fixed.
+audit still passes ([output](docs/chaos.txt)). That run found a bug, now fixed,
+where the relay crashed on restart because the Kafka topic already existed.
 
 ## An AI agent that pays bills, with limits it can't talk its way past
 
 `mkoba agent` is a Claude agent that reads an inbox of bills and pays them
-from a wallet. The interesting part is not the agent. It's that the wallet
-doesn't trust it.
+from a wallet. The wallet does not trust the agent, and the rest of this
+section explains how.
 
 The owner creates a **mandate** on their account: a short list of payees, a
 limit per payment, a limit per day, and an amount above which they have to
