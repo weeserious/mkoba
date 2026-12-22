@@ -4,67 +4,160 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mkoba · wallet demo</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = { theme: { extend: {
-    colors: { navy: '#1e3a5f', teal: '#0f766e', line: '#d5dde6', muted: '#5b6b7d', paper: '#f5f7fa' },
-    fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] } } } }
-</script>
-<style>button:disabled { opacity: .5; cursor: wait; }</style>
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&display=swap">
+<style>
+  :root { --indigo: #3f3a8f; --indigo-dark: #2f2b70; --gold: #f2b134; --gold-dark: #d4951c; --ink: #272a3d; --muted: #6c7087;
+          --line: #e4e5ef; --bg: #f4f4f9; --good: #1f8a5b; --bad: #d14b4b; }
+  body { font-family: "Nunito", -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  a { color: var(--indigo); }
+  a:hover { color: var(--gold-dark); }
+  .mono { font-family: SFMono-Regular, Menlo, Consolas, monospace; }
+  .navbar { background: #fff; box-shadow: 0 2px 4px rgba(39, 42, 61, .07); padding-top: .9rem; padding-bottom: .9rem; }
+  .navbar > .container { padding-left: 15px; padding-right: 15px; }
+  .navbar-brand { font-weight: 800; color: var(--ink) !important; display: flex; align-items: center; }
+  .navbar-brand small { color: var(--muted); font-weight: 600; margin-left: .4rem; }
+  .brand-mark { display: inline-flex; width: 32px; height: 32px; border-radius: 6px; background: var(--gold); color: var(--indigo-dark);
+                align-items: center; justify-content: center; font-weight: 800; margin-right: .6rem; }
+  .navbar .nav-link { color: var(--ink) !important; font-weight: 600; }
+  .navbar .nav-link:hover { color: var(--indigo) !important; }
+  .hero { position: relative; background: var(--indigo); color: #fff; overflow: hidden; }
+  .hero .copy { padding-top: 4rem; padding-bottom: 5.5rem; position: relative; z-index: 1; }
+  .hero .kicker { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; }
+  .hero h1 { font-weight: 800; font-size: 2.6rem; line-height: 1.15; margin: .6rem 0 1rem; }
+  .hero p { color: #d6d4f2; font-size: 1.1rem; margin: 0; }
+  .hero .photo { position: absolute; top: 0; right: 0; bottom: 0; width: 44%;
+                 background: url("https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1400&q=70&auto=format&fit=crop") center / cover;
+                 clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%); }
+  .main { margin-top: -3rem; position: relative; padding-bottom: 3rem; }
+  .card { border: 0; border-radius: 6px; box-shadow: 0 2px 6px rgba(39, 42, 61, .08); margin-bottom: 1.5rem; }
+  .card-header { background: #fff; border-bottom: 1px solid var(--line); font-weight: 800; padding: 1rem 1.25rem; display: flex; align-items: center; }
+  .step { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: var(--indigo); color: #fff; font-weight: 800;
+          align-items: center; justify-content: center; margin-right: .7rem; font-size: .95rem; flex-shrink: 0; }
+  .card-header .side { margin-left: auto; font-weight: 600; font-size: .85rem; }
+  .text-muted { color: var(--muted) !important; }
+  .btn { font-weight: 700; border-radius: 4px; padding: .55rem 1.1rem; margin: 0 .4rem .5rem 0; }
+  .btn-indigo { background: var(--indigo); color: #fff; border: 0; border-bottom: 3px solid var(--indigo-dark); }
+  .btn-indigo:hover { background: var(--indigo-dark); color: #fff; }
+  .btn-gold { background: var(--gold); color: var(--indigo-dark); border: 0; border-bottom: 3px solid var(--gold-dark); }
+  .btn-gold:hover { background: var(--gold-dark); color: #fff; }
+  .btn-line { background: #fff; color: var(--indigo); border: 2px solid var(--indigo); }
+  .btn-line:hover { background: var(--indigo); color: #fff; }
+  .btn-grey { background: #fff; color: var(--muted); border: 2px solid var(--line); }
+  .btn-grey:hover { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .amount label { font-weight: 700; font-size: .9rem; display: block; margin-bottom: .3rem; }
+  .amount .input-group { width: 13rem; }
+  .amount .input-group-text { background: #f0f0f7; border-color: #cfd1e0; font-weight: 700; color: var(--muted); }
+  .amount .form-control { border-color: #cfd1e0; font-family: SFMono-Regular, Menlo, Consolas, monospace; }
+  .amount .form-control:focus { border-color: var(--indigo); box-shadow: 0 0 0 .2rem rgba(63, 58, 143, .18); }
+  .acct { border: 1px solid var(--line); border-top: 4px solid var(--indigo); border-radius: 4px; padding: 1rem 1.1rem; height: 100%; }
+  .acct.b { border-top-color: var(--gold); }
+  .acct .who { font-size: .78rem; color: var(--muted); font-family: SFMono-Regular, Menlo, Consolas, monospace; }
+  .acct .bal { font-size: 1.8rem; font-weight: 800; color: var(--indigo-dark); margin: .2rem 0 .5rem; }
+  .acct ul { list-style: none; padding: 0; margin: 0; font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; color: var(--muted); }
+  .acct li { padding: .15rem 0; }
+  .acct li.in { color: var(--good); }
+  #log { list-style: none; padding: 0; margin: 0; font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
+  #log li { border-left: 4px solid var(--good); background: #f8f8fc; padding: .55rem .8rem; margin-bottom: .4rem; border-radius: 0 3px 3px 0; }
+  #log li.bad { border-left-color: var(--bad); }
+  #log li .code { font-weight: 800; }
+  #log:empty:before { content: "Nothing yet."; color: var(--muted); font-family: "Nunito", sans-serif; }
+  .how p { color: var(--muted); }
+  footer { background: #1f1d45; color: #a9a7cf; padding: 1.2rem 0; font-size: .9rem; }
+  footer a { color: #fff; }
+  footer a:hover { color: var(--gold); }
+  @media (max-width: 991.98px) {
+    .hero .photo { display: none; }
+    .hero h1 { font-size: 2rem; }
+    .hero .copy { padding-top: 3rem; padding-bottom: 5rem; }
+  }
+  @media (max-width: 575.98px) {
+    .navbar-brand small { display: none; }
+    .btn { display: block; width: 100%; margin-right: 0; }
+    .amount .input-group { width: 100%; }
+  }
+</style>
 </head>
-<body class="bg-paper text-slate-800">
-<header class="bg-navy text-white">
-  <div class="mx-auto max-w-5xl px-5 py-8">
-    <p class="font-mono text-xs uppercase tracking-widest text-teal-300">// mkoba · live demo</p>
-    <h1 class="mt-2 text-3xl font-extrabold tracking-tight">A small wallet you can poke at</h1>
-    <p class="mt-3 max-w-3xl text-slate-200">Double-entry ledger in Postgres, a transactional outbox to Kafka (Redpanda),
-      and a consumer that builds a read model. Every request is traced across all three services.
-      Open two accounts, move some money, then open the trace.</p>
+<body>
+<nav class="navbar navbar-expand navbar-light">
+  <div class="container">
+    <a class="navbar-brand" href="/"><span class="brand-mark">M</span>Mkoba<small>wallet demo</small></a>
+    <ul class="navbar-nav ml-auto">
+      <li class="nav-item"><a class="nav-link" href="/traces/">Traces</a></li>
+      <li class="nav-item"><a class="nav-link" href="/v1/audit" target="_blank">Audit</a></li>
+    </ul>
   </div>
-  <div class="h-1 bg-teal"></div>
-</header>
+</nav>
 
-<main class="mx-auto max-w-5xl space-y-6 px-5 py-8">
-  <section class="border border-line bg-white p-5">
-    <h2 class="font-bold text-navy">1. Two accounts</h2>
-    <p class="mt-1 text-sm text-muted">Each gets a balance of KES 0.00. Money only enters through a deposit from the system's treasury account.</p>
-    <button id="open" class="mt-4 border-2 border-navy bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-white hover:text-navy">Open two accounts</button>
-    <div class="mt-4 grid gap-3 sm:grid-cols-2" id="accounts"></div>
-  </section>
-
-  <section class="border border-line bg-white p-5">
-    <h2 class="font-bold text-navy">2. Move money</h2>
-    <div class="mt-3 flex flex-wrap items-end gap-3">
-      <label class="text-sm">Amount (KES)
-        <input id="amount" type="number" min="1" step="1" value="500" class="mt-1 block w-32 border border-line px-2 py-1 font-mono">
-      </label>
-      <button data-act="deposit" class="act border-2 border-teal px-4 py-2 text-sm font-bold text-teal hover:bg-teal hover:text-white">Deposit into A</button>
-      <button data-act="transfer" class="act border-2 border-navy px-4 py-2 text-sm font-bold text-navy hover:bg-navy hover:text-white">Send A → B</button>
-      <button data-act="twice" class="act border-2 border-navy px-4 py-2 text-sm font-bold text-navy hover:bg-navy hover:text-white">Send the same request twice</button>
-      <button data-act="overdraw" class="act border-2 border-line px-4 py-2 text-sm font-bold text-muted hover:border-navy hover:text-navy">Try to overdraw B</button>
+<section class="hero">
+  <div class="photo"></div>
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-7 copy">
+        <div class="kicker">Live demo</div>
+        <h1>A small wallet you can poke at</h1>
+        <p>Double-entry ledger in Postgres, a transactional outbox to Kafka (Redpanda),
+          and a consumer that builds a read model. Every request is traced across all three services.
+          Open two accounts, move some money, then open the trace.</p>
+      </div>
     </div>
-    <p class="mt-3 text-sm text-muted">"Send the same request twice" reuses one Idempotency-Key: the second call is answered from the first and no money moves again.
-      Deposits are capped at KES 10,000 each on this demo.</p>
-  </section>
+  </div>
+</section>
 
-  <section class="border border-line bg-white p-5">
-    <div class="flex items-center justify-between">
-      <h2 class="font-bold text-navy">3. What happened</h2>
-      <a href="/v1/audit" target="_blank" class="font-mono text-xs text-teal underline">check the books (/v1/audit)</a>
+<div class="container main">
+  <div class="card">
+    <div class="card-header"><span class="step">1</span>Two accounts</div>
+    <div class="card-body">
+      <p class="text-muted">Each gets a balance of KES 0.00. Money only enters through a deposit from the system's treasury account.</p>
+      <button id="open" class="btn btn-indigo">Open two accounts</button>
+      <div class="row mt-2" id="accounts"></div>
     </div>
-    <p class="mt-1 text-sm text-muted">Newest first. "trace" opens the request in Jaeger: the API, then the relay publishing to Kafka, then the consumer.</p>
-    <ol id="log" class="mt-3 space-y-2 font-mono text-xs"></ol>
-  </section>
+  </div>
 
-  <section class="border border-line bg-white p-5 text-sm text-muted">
-    <h2 class="font-bold text-navy">How a transfer moves</h2>
-    <p class="mt-2">The API locks both accounts in a fixed order, writes the two ledger entries and an outbox row in one Postgres transaction, and answers.
-      The relay picks up outbox rows and publishes them to Kafka. The projector consumes them into the activity view, skipping any event it has seen before,
-      and commits its Kafka offset only after the database commit. The activity list below each account comes from that view, so it can lag by a moment.</p>
-    <p class="mt-2"><a class="text-teal underline" href="/traces/">All traces</a> ·
-      <a class="text-teal underline" href="https://portfolio.elkardev.co.ke">portfolio</a></p>
-  </section>
-</main>
+  <div class="card">
+    <div class="card-header"><span class="step">2</span>Move money</div>
+    <div class="card-body">
+      <div class="amount mb-3">
+        <label for="amount">Amount</label>
+        <div class="input-group">
+          <div class="input-group-prepend"><span class="input-group-text">KES</span></div>
+          <input id="amount" type="number" min="1" step="1" value="500" class="form-control">
+        </div>
+      </div>
+      <button data-act="deposit" class="act btn btn-gold">Deposit into A</button>
+      <button data-act="transfer" class="act btn btn-indigo">Send A → B</button>
+      <button data-act="twice" class="act btn btn-line">Send the same request twice</button>
+      <button data-act="overdraw" class="act btn btn-grey">Try to overdraw B</button>
+      <p class="text-muted mt-2 mb-0">"Send the same request twice" reuses one Idempotency-Key: the second call is answered from the first and no money moves again.
+        Deposits are capped at KES 10,000 each on this demo.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="step">3</span>What happened<a href="/v1/audit" target="_blank" class="side mono">check the books (/v1/audit)</a></div>
+    <div class="card-body">
+      <p class="text-muted">Newest first. "trace" opens the request in Jaeger: the API, then the relay publishing to Kafka, then the consumer.</p>
+      <ol id="log"></ol>
+    </div>
+  </div>
+
+  <div class="card how">
+    <div class="card-header">How a transfer moves</div>
+    <div class="card-body">
+      <p class="mb-0">The API locks both accounts in a fixed order, writes the two ledger entries and an outbox row in one Postgres transaction, and answers.
+        The relay picks up outbox rows and publishes them to Kafka. The projector consumes them into the activity view, skipping any event it has seen before,
+        and commits its Kafka offset only after the database commit. The activity list below each account comes from that view, so it can lag by a moment.</p>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container d-flex justify-content-between flex-wrap">
+    <span>Mkoba wallet demo</span>
+    <span><a href="/traces/">All traces</a> · <a href="https://portfolio.elkardev.co.ke">portfolio</a></span>
+  </div>
+</footer>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -82,11 +175,11 @@ async function call(method, path, body, key) {
 function log(label, res) {
   const li = document.createElement('li');
   const ok = res.status < 300;
-  li.className = 'border-l-4 bg-paper px-3 py-2 ' + (ok ? 'border-teal' : 'border-red-400');
+  if (!ok) li.className = 'bad';
   const detail = res.data && (res.data.detail || (res.replayed ? 'replayed: same answer, no money moved' : ''));
-  li.innerHTML = `<span class="font-bold">${res.status}</span> ${label}` +
+  li.innerHTML = `<span class="code">${res.status}</span> ${label}` +
     (detail ? ` <span class="text-muted">· ${detail}</span>` : '') +
-    (res.trace ? ` · <a class="text-teal underline" target="_blank" href="/traces/trace/${res.trace}">trace</a>` : '');
+    (res.trace ? ` · <a target="_blank" href="/traces/trace/${res.trace}">trace</a>` : '');
   $('#log').prepend(li);
 }
 
@@ -99,11 +192,11 @@ async function refresh() {
     const [a, act] = await Promise.all([
       call('GET', `/v1/accounts/${acc.id}`), call('GET', `/v1/accounts/${acc.id}/activity`)]);
     const rows = ((act.data && act.data.activity) || []).slice(0, 5)
-      .map(e => `<li>${e.direction === 'in' ? '+' : '−'} ${kes(e.amount)} → balance ${kes(e.balance_after)}</li>`).join('');
-    html += `<div class="border border-line p-3">
-      <p class="font-mono text-xs text-muted">account ${name} · ${acc.id.slice(0, 8)}…</p>
-      <p class="mt-1 text-2xl font-extrabold text-navy">${kes(a.data.balance)}</p>
-      <ul class="mt-2 space-y-0.5 font-mono text-xs text-muted">${rows || '<li>no activity yet</li>'}</ul></div>`;
+      .map(e => `<li class="${e.direction === 'in' ? 'in' : ''}">${e.direction === 'in' ? '+' : '−'} ${kes(e.amount)} → balance ${kes(e.balance_after)}</li>`).join('');
+    html += `<div class="col-sm-6 mb-3"><div class="acct ${name === 'B' ? 'b' : ''}">
+      <div class="who">account ${name} · ${acc.id.slice(0, 8)}…</div>
+      <div class="bal">${kes(a.data.balance)}</div>
+      <ul>${rows || '<li>no activity yet</li>'}</ul></div></div>`;
   }
   const box = $('#accounts');
   if (box.innerHTML !== html) box.innerHTML = html;
